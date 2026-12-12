@@ -11,12 +11,17 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.36",
     "aiosqlite>=0.20",
     "alembic>=1.14",
+    "selectolax>=0.3.21",
+    # The polite HTTP client (robots.txt, per-host rate limits, retries) from
+    # https://github.com/bbubertech/py-automation-kit
+    "autokit @ git+https://github.com/bbubertech/py-automation-kit@v0.1.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.24",
+    "respx>=0.21",
     "ruff>=0.8",
     "mypy>=1.13",
 ]
@@ -24,6 +29,9 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pagewatch"]
@@ -44,6 +52,10 @@ strict = true
 python_version = "3.12"
 mypy_path = "src"
 packages = ["pagewatch"]
+
+[[tool.mypy.overrides]]
+module = ["autokit.*", "selectolax.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
