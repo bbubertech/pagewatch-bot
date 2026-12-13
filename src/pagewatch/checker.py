@@ -31,6 +31,8 @@ class CheckError(Exception):
 class Snapshot:
     text: str
     price: Price | None
+    # The page title, used to name a new watch.
+    title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,7 +80,9 @@ async def snapshot(http: PoliteClient, url: str, selector: str) -> Snapshot:
         raise CheckError("That address is not a web page.")
 
     text = extract(response.text, selector)
-    return Snapshot(text=text, price=parse_price(text))
+    title_node = LexborHTMLParser(response.text).css_first("title")
+    title = " ".join(title_node.text().split())[:120] if title_node else ""
+    return Snapshot(text=text, price=parse_price(text), title=title)
 
 
 def next_check(watch: Watch, now: datetime, rng: random.Random | None = None) -> datetime:

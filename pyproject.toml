@@ -12,6 +12,7 @@ dependencies = [
     "aiosqlite>=0.20",
     "alembic>=1.14",
     "selectolax>=0.3.21",
+    "aiogram>=3.20",
     # The polite HTTP client (robots.txt, per-host rate limits, retries) from
     # https://github.com/bbubertech/py-automation-kit
     "autokit @ git+https://github.com/bbubertech/py-automation-kit@v0.1.0",

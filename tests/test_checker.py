@@ -1,5 +1,4 @@
 import random
-from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -13,45 +12,9 @@ from pagewatch.checker import MAX_FAILURES, CheckError, Outcome, check, extract,
 from pagewatch.models import Chat, PricePoint, Watch, WatchStatus
 from pagewatch.prices import Price
 
+from .conftest import Handler, html, page
+
 NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
-
-
-def page(price: str, title: str = "Kettle | Shop") -> str:
-    return f"""<html><head><title>{title}</title></head><body>
-      <h1>Kettle</h1><p class="price"> {price} </p><span class="stock">In stock</span>
-    </body></html>"""
-
-
-Handler = Callable[[httpx.Request], httpx.Response]
-
-
-@pytest.fixture
-def site() -> dict[str, Handler]:
-    """Routes for a fake shop. robots.txt is missing, so everything is allowed."""
-    return {}
-
-
-@pytest.fixture
-async def http(site: dict[str, Handler]) -> AsyncIterator[PoliteClient]:
-    def handle(request: httpx.Request) -> httpx.Response:
-        route = site.get(request.url.path)
-        return route(request) if route else httpx.Response(404)
-
-    async def no_sleep(_: float) -> None:
-        return None
-
-    client = PoliteClient(
-        user_agent="pagewatch-test",
-        transport=httpx.MockTransport(handle),
-        sleep=no_sleep,
-        max_retries=1,
-    )
-    yield client
-    await client.aclose()
-
-
-def html(body: str, status: int = 200) -> Handler:
-    return lambda _request: httpx.Response(status, text=body, headers={"content-type": "text/html"})
 
 
 async def add_watch(sessions: async_sessionmaker[AsyncSession], **kw: object) -> int:
