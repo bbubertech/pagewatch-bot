@@ -8,12 +8,29 @@ import logging
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from autokit.http import PoliteClient
 
 from pagewatch import __version__
 from pagewatch.bot import build_dispatcher
 from pagewatch.config import get_settings
 from pagewatch.db import make_engine, make_sessionmaker
+from pagewatch.scheduler import ChatGone, Notify, Scheduler
+
+
+def telegram_notify(bot: Bot) -> Notify:
+    async def send(chat_id: int, text: str) -> None:
+        for _ in range(3):
+            try:
+                await bot.send_message(chat_id, text, disable_web_page_preview=True)
+                return
+            except TelegramRetryAfter as exc:
+                # Telegram's flood control says how long to wait; respect it.
+                await asyncio.sleep(exc.retry_after)
+            except TelegramForbiddenError as exc:
+                raise ChatGone(chat_id) from exc
+
+    return send
 
 
 async def main() -> None:
@@ -30,9 +47,16 @@ async def main() -> None:
     user_agent = f"pagewatch/{__version__} (+https://github.com/bbubertech/pagewatch-bot)"
     async with PoliteClient(user_agent=user_agent) as http:
         dp = build_dispatcher(sessions, http, settings)
+        scheduler = Scheduler(
+            sessions, http, telegram_notify(bot), concurrency=settings.check_concurrency
+        )
+        stop = asyncio.Event()
+        checks = asyncio.create_task(scheduler.run_forever(stop))
         try:
             await dp.start_polling(bot)
         finally:
+            stop.set()
+            await checks
             await bot.session.close()
             await engine.dispose()
 

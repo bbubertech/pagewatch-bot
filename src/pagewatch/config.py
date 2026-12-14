@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # Shortest interval a user may ask for, in minutes.
     min_interval_minutes: int = Field(default=15, ge=1)
     default_interval_minutes: int = Field(default=60, ge=1)
+    # Pages fetched at the same time; the HTTP client still spaces requests per site.
+    check_concurrency: int = Field(default=5, ge=1, le=50)
 
 
 @lru_cache
