@@ -22,3 +22,40 @@ jobs:
       - run: ruff format --check .
       - run: mypy
       - run: pytest
+
+  postgres:
+    # The tests use SQLite; this makes sure the migrations also hold on Postgres.
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pagewatch
+          POSTGRES_PASSWORD: pagewatch
+          POSTGRES_DB: pagewatch
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pagewatch" --health-interval 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://pagewatch:pagewatch@localhost:5432/pagewatch
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install .
+      - run: alembic upgrade head
+      - run: alembic check
+      - run: alembic downgrade base
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t pagewatch .

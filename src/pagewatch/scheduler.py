@@ -53,6 +53,8 @@ class Scheduler:
         self.batch = batch
         self.clock = clock
         self._slots = asyncio.Semaphore(concurrency)
+        # When the last pass finished; /health reports a checker that stopped moving.
+        self.last_run_at: datetime | None = None
 
     async def due(self, now: datetime) -> list[int]:
         async with self.sessions() as s:
@@ -71,6 +73,7 @@ class Scheduler:
         await asyncio.gather(
             *(self._check_one(watch_id, now, stats) for watch_id in await self.due(now))
         )
+        self.last_run_at = self.clock()
         if stats.checked:
             log.info(
                 "checked %d watches: %d changed, %d failed, %d messages",

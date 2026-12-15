@@ -13,6 +13,9 @@ dependencies = [
     "alembic>=1.14",
     "selectolax>=0.3.21",
     "aiogram>=3.20",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "asyncpg>=0.30",
     # The polite HTTP client (robots.txt, per-host rate limits, retries) from
     # https://github.com/bbubertech/py-automation-kit
     "autokit @ git+https://github.com/bbubertech/py-automation-kit@v0.1.0",
@@ -23,6 +26,7 @@ dev = [
     "pytest>=8",
     "pytest-asyncio>=0.24",
     "respx>=0.21",
+    "httpx>=0.27",
     "ruff>=0.8",
     "mypy>=1.13",
 ]
@@ -52,7 +56,7 @@ known-first-party = ["pagewatch"]
 strict = true
 python_version = "3.12"
 mypy_path = "src"
-packages = ["pagewatch"]
+files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["autokit.*", "selectolax.*"]

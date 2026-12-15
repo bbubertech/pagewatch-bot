@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+from collections.abc import Iterator
 
+import uvicorn
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -12,10 +15,19 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from autokit.http import PoliteClient
 
 from pagewatch import __version__
+from pagewatch.api import create_app
 from pagewatch.bot import build_dispatcher
 from pagewatch.config import get_settings
 from pagewatch.db import make_engine, make_sessionmaker
 from pagewatch.scheduler import ChatGone, Notify, Scheduler
+
+
+class EmbeddedServer(uvicorn.Server):
+    """Uvicorn without its own signal handling: polling owns Ctrl+C and SIGTERM here."""
+
+    @contextlib.contextmanager
+    def capture_signals(self) -> Iterator[None]:
+        yield
 
 
 def telegram_notify(bot: Bot) -> Notify:
@@ -51,12 +63,24 @@ async def main() -> None:
             sessions, http, telegram_notify(bot), concurrency=settings.check_concurrency
         )
         stop = asyncio.Event()
-        checks = asyncio.create_task(scheduler.run_forever(stop))
+        tasks = [asyncio.create_task(scheduler.run_forever(stop))]
+        api = None
+        if settings.admin_token:
+            config = uvicorn.Config(
+                create_app(sessions, settings.admin_token, scheduler),
+                host=settings.api_host,
+                port=settings.api_port,
+                log_level=settings.log_level.lower(),
+            )
+            api = EmbeddedServer(config)
+            tasks.append(asyncio.create_task(api.serve()))
         try:
             await dp.start_polling(bot)
         finally:
             stop.set()
-            await checks
+            if api:
+                api.should_exit = True
+            await asyncio.gather(*tasks)
             await bot.session.close()
             await engine.dispose()
 

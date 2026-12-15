@@ -93,10 +93,10 @@ class Conversation:
         return self.texts(start)
 
     def texts(self, start: int = 0) -> list[str]:
-        out = []
+        out: list[str] = []
         for call in self.session.calls[start:]:
             if isinstance(call, SendMessage | EditMessageText):
-                out.append(call.text)
+                out.append(call.text or "")
             elif isinstance(call, AnswerCallbackQuery) and call.text:
                 out.append(f"[alert] {call.text}" if call.show_alert else f"[toast] {call.text}")
         return out
